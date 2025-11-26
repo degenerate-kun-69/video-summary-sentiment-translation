@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meeting Summarizer - AI-Powered Video Transcription & Summary</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .device-info {
+            background: rgba(255,255,255,0.2);
+            padding: 10px 20px;
+            border-radius: 20px;
+            display: inline-block;
+            margin-top: 10px;
+            backdrop-filter: blur(10px);
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        .upload-area.dragover {
+            background: rgba(102, 126, 234, 0.1);
+            border-color: #764ba2;
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .file-info {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .language-selector {
+            margin: 20px 0;
+        }
+
+        .language-selector label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .language-selector select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 16px;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .progress-container {
+            display: none;
+            margin-top: 20px;
+        }
+
+        .progress-step {
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #ddd;
+        }
+
+        .progress-step.active {
+            border-left-color: #667eea;
+            background: rgba(102, 126, 234, 0.1);
+        }
+
+        .progress-step.completed {
+            border-left-color: #28a745;
+            background: rgba(40, 167, 69, 0.1);
+        }
+
+        .progress-step h3 {
+            margin-bottom: 5px;
+            color: #333;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .results-container {
+            display: none;
+        }
+
+        .result-section {
+            margin-bottom: 25px;
+        }
+
+        .result-section h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 1.3em;
+        }
+
+        .result-content {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            line-height: 1.8;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .summary-box {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            border-left: 4px solid #667eea;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+        }
+
+        .btn-success {
+            background: #28a745;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .supported-formats {
+            margin-top: 15px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+            
+            .card {
+                padding: 20px;
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎥 Meeting Summarizer</h1>
+            <p>AI-powered video transcription with multi-language support (including Hinglish)</p>
+            <div class="device-info">
+                <strong>🚀 Running on:</strong> {{ device|upper }}
+            </div>
+        </div>
+
+        <div class="card">
+            <div id="uploadSection">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📤</div>
+                    <h2>Click or Drag & Drop Your Video</h2>
+                    <p>Upload meeting recordings in MP4, AVI, MOV, MKV, or WEBM format</p>
+                    <input type="file" id="videoFile" accept=".mp4,.avi,.mov,.mkv,.webm">
+                    <div class="supported-formats">
+                        <strong>Supported formats:</strong> MP4, AVI, MOV, MKV, WEBM | <strong>Max size:</strong> 500MB
+                    </div>
+                </div>
+
+                <div class="file-info" id="fileInfo">
+                    <strong>Selected file:</strong> <span id="fileName"></span>
+                </div>
+
+                <div class="language-selector">
+                    <label for="language">🌍 Select Language (or Auto-detect):</label>
+                    <select id="language">
+                        <option value="auto">Auto-detect</option>
+                        <option value="en">English</option>
+                        <option value="hi">Hindi (हिंदी)</option>
+                        <option value="es">Spanish</option>
+                        <option value="fr">French</option>
+                        <option value="de">German</option>
+                        <option value="zh">Chinese</option>
+                        <option value="ja">Japanese</option>
+                        <option value="ko">Korean</option>
+                        <option value="ar">Arabic</option>
+                        <option value="ru">Russian</option>
+                    </select>
+                </div>
+
+                <button class="btn" id="processBtn" disabled>Process Video</button>
+            </div>
+
+            <div class="progress-container" id="progressContainer">
+                <h2 style="margin-bottom: 20px;">Processing...</h2>
+                <div class="progress-step" id="step1">
+                    <h3>1. Uploading Video <span class="spinner" style="display:none;"></span></h3>
+                    <p>Uploading your video file...</p>
+                </div>
+                <div class="progress-step" id="step2">
+                    <h3>2. Extracting Audio <span class="spinner" style="display:none;"></span></h3>
+                    <p>Converting video to audio...</p>
+                </div>
+                <div class="progress-step" id="step3">
+                    <h3>3. Transcribing <span class="spinner" style="display:none;"></span></h3>
+                    <p>Converting speech to text using AI...</p>
+                </div>
+                <div class="progress-step" id="step4">
+                    <h3>4. Summarizing <span class="spinner" style="display:none;"></span></h3>
+                    <p>Generating intelligent summary...</p>
+                </div>
+            </div>
+
+            <div class="results-container" id="resultsContainer">
+                <h2 style="margin-bottom: 20px;">📊 Results</h2>
+                
+                <div class="result-section">
+                    <h3>🎯 Summary</h3>
+                    <div class="result-content summary-box" id="summaryText"></div>
+                </div>
+
+                <div class="result-section">
+                    <h3>📝 Full Transcription</h3>
+                    <div class="result-content" id="transcriptionText"></div>
+                </div>
+
+                <div class="result-section">
+                    <p><strong>Detected Language:</strong> <span id="detectedLanguage"></span></p>
+                </div>
+
+                <div class="action-buttons">
+                    <button class="btn btn-success" onclick="downloadResults()">💾 Download Results</button>
+                    <button class="btn btn-secondary" onclick="resetForm()">🔄 Process Another Video</button>
+                </div>
+            </div>
+
+            <div class="error-message" id="errorMessage"></div>
+            <div class="success-message" id="successMessage"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentTaskId = null;
+        let currentFilename = null;
+
+        const uploadArea = document.getElementById('uploadArea');
+        const videoFile = document.getElementById('videoFile');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const processBtn = document.getElementById('processBtn');
+        const uploadSection = document.getElementById('uploadSection');
+        const progressContainer = document.getElementById('progressContainer');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const errorMessage = document.getElementById('errorMessage');
+        const successMessage = document.getElementById('successMessage');
+
+        // Click to upload
+        uploadArea.addEventListener('click', () => videoFile.click());
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                videoFile.files = files;
+                handleFileSelect();
+            }
+        });
+
+        // File selection
+        videoFile.addEventListener('change', handleFileSelect);
+
+        function handleFileSelect() {
+            const file = videoFile.files[0];
+            if (file) {
+                fileName.textContent = file.name;
+                fileInfo.style.display = 'block';
+                processBtn.disabled = false;
+            }
+        }
+
+        // Process video
+        processBtn.addEventListener('click', async () => {
+            const file = videoFile.files[0];
+            if (!file) return;
+
+            hideMessages();
+            uploadSection.style.display = 'none';
+            progressContainer.style.display = 'block';
+            resultsContainer.style.display = 'none';
+
+            try {
+                // Step 1: Upload
+                updateStep('step1', 'active');
+                const formData = new FormData();
+                formData.append('video', file);
+                formData.append('language', document.getElementById('language').value);
+
+                const uploadResponse = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!uploadResponse.ok) {
+                    throw new Error('Upload failed');
+                }
+
+                const uploadResult = await uploadResponse.json();
+                currentTaskId = uploadResult.task_id;
+                currentFilename = uploadResult.filename;
+                
+                updateStep('step1', 'completed');
+
+                // Step 2-4: Process
+                updateStep('step2', 'active');
+                
+                const processResponse = await fetch(`/process/${currentTaskId}/${currentFilename}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        language: document.getElementById('language').value
+                    })
+                });
+
+                if (!processResponse.ok) {
+                    throw new Error('Processing failed');
+                }
+
+                const results = await processResponse.json();
+
+                if (!results.success) {
+                    throw new Error(results.error || 'Processing failed');
+                }
+
+                // Update progress
+                updateStep('step2', 'completed');
+                updateStep('step3', 'active');
+                updateStep('step3', 'completed');
+                updateStep('step4', 'active');
+                updateStep('step4', 'completed');
+
+                // Display results
+                displayResults(results);
+
+            } catch (error) {
+                showError(error.message);
+                resetForm();
+            }
+        });
+
+        function updateStep(stepId, status) {
+            const step = document.getElementById(stepId);
+            const spinner = step.querySelector('.spinner');
+            
+            step.classList.remove('active', 'completed');
+            
+            if (status === 'active') {
+                step.classList.add('active');
+                spinner.style.display = 'inline-block';
+            } else if (status === 'completed') {
+                step.classList.add('completed');
+                spinner.style.display = 'none';
+            }
+        }
+
+        function displayResults(results) {
+            progressContainer.style.display = 'none';
+            resultsContainer.style.display = 'block';
+
+            document.getElementById('summaryText').textContent = 
+                results.steps.summarization.summary;
+            document.getElementById('transcriptionText').textContent = 
+                results.steps.transcription.text;
+            document.getElementById('detectedLanguage').textContent = 
+                results.steps.transcription.language.toUpperCase();
+
+            showSuccess('Processing completed successfully!');
+        }
+
+        function downloadResults() {
+            if (currentTaskId) {
+                window.location.href = `/download/${currentTaskId}`;
+            }
+        }
+
+        function resetForm() {
+            currentTaskId = null;
+            currentFilename = null;
+            videoFile.value = '';
+            fileInfo.style.display = 'none';
+            processBtn.disabled = true;
+            uploadSection.style.display = 'block';
+            progressContainer.style.display = 'none';
+            resultsContainer.style.display = 'none';
+            hideMessages();
+            
+            // Reset progress steps
+            ['step1', 'step2', 'step3', 'step4'].forEach(stepId => {
+                document.getElementById(stepId).classList.remove('active', 'completed');
+                document.getElementById(stepId).querySelector('.spinner').style.display = 'none';
+            });
+        }
+
+        function showError(message) {
+            errorMessage.textContent = '❌ Error: ' + message;
+            errorMessage.style.display = 'block';
+            setTimeout(hideMessages, 5000);
+        }
+
+        function showSuccess(message) {
+            successMessage.textContent = '✅ ' + message;
+            successMessage.style.display = 'block';
+            setTimeout(hideMessages, 5000);
+        }
+
+        function hideMessages() {
+            errorMessage.style.display = 'none';
+            successMessage.style.display = 'none';
+        }
+    </script>
+</body>
+</html>
