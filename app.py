@@ -10,6 +10,7 @@ from config import Config
 from audio_extractor import AudioExtractor
 from transcriber import Transcriber
 from summarizer import Summarizer
+from sentiment_analyzer import SentimentAnalyzer
 
 # Setup logging
 logging.basicConfig(
@@ -27,6 +28,7 @@ Config.init_app()
 audio_extractor = None
 transcriber = None
 summarizer = None
+sentiment_analyzer = None
 
 def get_audio_extractor():
     """Lazy load audio extractor"""
@@ -48,13 +50,26 @@ def get_transcriber():
         )
     return transcriber
 
+def get_sentiment_analyzer():
+    """Lazy load sentiment analyzer"""
+    global sentiment_analyzer
+    if sentiment_analyzer is None and Config.ENABLE_SENTIMENT_PRESERVATION:
+        sentiment_analyzer = SentimentAnalyzer(
+            model_name=Config.SENTIMENT_MODEL,
+            device=Config.DEVICE
+        )
+    return sentiment_analyzer
+
 def get_summarizer():
     """Lazy load summarizer"""
     global summarizer
     if summarizer is None:
+        # Pass sentiment analyzer if enabled
+        sent_analyzer = get_sentiment_analyzer() if Config.ENABLE_SENTIMENT_PRESERVATION else None
         summarizer = Summarizer(
             model_name=Config.SUMMARIZATION_MODEL,
-            device=Config.DEVICE
+            device=Config.DEVICE,
+            sentiment_analyzer=sent_analyzer
         )
     return summarizer
 
@@ -167,7 +182,8 @@ def process_video(task_id, filename):
             transcription_result['text'],
             max_length=Config.MAX_SUMMARY_LENGTH,
             min_length=Config.MIN_SUMMARY_LENGTH,
-            language=transcription_result['language']
+            language=transcription_result['language'],
+            preserve_sentiment=Config.ENABLE_SENTIMENT_PRESERVATION
         )
         
         if not summary_result['success']:
@@ -177,6 +193,13 @@ def process_video(task_id, filename):
             'status': 'completed',
             'summary': summary_result['summary']
         }
+        
+        # Add sentiment analysis results if available
+        if 'sentiment' in summary_result:
+            results['steps']['sentiment_analysis'] = {
+                'status': 'completed',
+                'data': summary_result['sentiment']
+            }
         
         # Save results to JSON file
         output_json_path = os.path.join(Config.OUTPUT_FOLDER, f"{task_id}_results.json")
@@ -241,12 +264,15 @@ def health():
         'status': 'healthy',
         'device': Config.DEVICE,
         'whisper_model': Config.WHISPER_MODEL,
-        'summarization_model': Config.SUMMARIZATION_MODEL
+        'summarization_model': Config.SUMMARIZATION_MODEL,
+        'sentiment_preservation': Config.ENABLE_SENTIMENT_PRESERVATION,
+        'sentiment_model': Config.SENTIMENT_MODEL if Config.ENABLE_SENTIMENT_PRESERVATION else None
     })
 
 if __name__ == '__main__':
     logger.info(f"Starting Meeting Summarizer on {Config.DEVICE}")
     logger.info(f"Whisper Model: {Config.WHISPER_MODEL}")
     logger.info(f"Summarization Model: {Config.SUMMARIZATION_MODEL}")
+    logger.info(f"Sentiment Preservation: {'Enabled' if Config.ENABLE_SENTIMENT_PRESERVATION else 'Disabled'}")
     
     app.run(debug=True, host='0.0.0.0', port=5000)

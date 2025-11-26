@@ -1,26 +1,29 @@
 import torch
 from transformers import MBartForConditionalGeneration, MBart50TokenizerFast
 import logging
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 class Summarizer:
-    """Summarizes text using mBART multilingual model"""
+    """Summarizes text using mBART multilingual model with sentiment preservation"""
     
-    def __init__(self, model_name='facebook/mbart-large-50', device=None):
+    def __init__(self, model_name='facebook/mbart-large-50', device=None, 
+                 sentiment_analyzer=None):
         """
         Initialize Summarizer
         
         Args:
             model_name (str): HuggingFace model name
             device (str): Device to run model on ('cuda' or 'cpu')
+            sentiment_analyzer: Optional sentiment analyzer for preservation
         """
         self.device = device or ('cuda' if torch.cuda.is_available() else 'cpu')
         self.model_name = model_name
         self.model = None
         self.tokenizer = None
+        self.sentiment_analyzer = sentiment_analyzer
         
         logger.info(f"Initializing summarization model on {self.device}")
         self._load_model()
@@ -72,18 +75,19 @@ class Summarizer:
         return chunks
     
     def summarize(self, text: str, max_length: int = 500, min_length: int = 100,
-                  language: str = 'en_XX') -> Dict:
+                  language: str = 'en_XX', preserve_sentiment: bool = True) -> Dict:
         """
-        Summarize text
+        Summarize text with optional sentiment preservation
         
         Args:
             text (str): Input text to summarize
             max_length (int): Maximum summary length in tokens
             min_length (int): Minimum summary length in tokens
             language (str): Source language code (e.g., 'en_XX', 'hi_IN')
+            preserve_sentiment (bool): Whether to analyze and preserve sentiment
             
         Returns:
-            dict: Summary results
+            dict: Summary results with optional sentiment analysis
         """
         try:
             if not text or len(text.strip()) < 50:
@@ -94,6 +98,14 @@ class Summarizer:
                 }
             
             logger.info(f"Summarizing text (length: {len(text)} chars)")
+            
+            # Analyze sentiment if enabled
+            sentiment_data = None
+            if preserve_sentiment and self.sentiment_analyzer:
+                logger.info("Analyzing sentiment for preservation...")
+                sentiment_data = self.sentiment_analyzer.get_overall_sentiment(text)
+                logger.info(f"Detected sentiment: {sentiment_data['overall']['label']} "
+                          f"(confidence: {sentiment_data['overall']['confidence']:.2%})")
             
             # Map common language codes to mBART language codes
             lang_map = {
@@ -148,11 +160,31 @@ class Summarizer:
             
             logger.info(f"Summary completed (length: {len(final_summary)} chars)")
             
-            return {
+            result = {
                 'summary': final_summary.strip(),
                 'success': True,
                 'chunks_processed': len(chunks)
             }
+            
+            # Add sentiment information if available
+            if sentiment_data:
+                result['sentiment'] = {
+                    'original_text': sentiment_data['overall'],
+                    'distribution': sentiment_data['distribution'],
+                    'total_segments': sentiment_data['total_segments']
+                }
+                
+                # Analyze summary sentiment to verify preservation
+                if self.sentiment_analyzer:
+                    summary_sentiment = self.sentiment_analyzer.analyze_sentiment(final_summary)
+                    result['sentiment']['summary'] = summary_sentiment
+                    
+                    # Check if sentiment was preserved
+                    result['sentiment']['preserved'] = (
+                        sentiment_data['overall']['label'] == summary_sentiment['label']
+                    )
+            
+            return result
             
         except Exception as e:
             logger.error(f"Error during summarization: {str(e)}")

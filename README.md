@@ -9,6 +9,7 @@ AI-powered meeting summarizer that extracts audio from video files, transcribes 
 - **Video Processing**: Supports MP4, AVI, MOV, MKV, and WEBM formats
 - **Intelligent Transcription**: Uses OpenAI Whisper for accurate speech-to-text
 - **Smart Summarization**: Uses mBART-50 multilingual model for context-aware summaries
+- **Sentiment Preservation**: NEW! Analyzes and maintains emotional tone in summaries
 - **User-Friendly Interface**: Modern Flask web interface with drag-and-drop upload
 - **Real-time Progress**: Live updates during processing stages
 - **Downloadable Results**: Export transcriptions and summaries as JSON
@@ -83,6 +84,7 @@ nlp proj/
 ├── audio_extractor.py      # Audio extraction module
 ├── transcriber.py          # Speech-to-text module (Whisper)
 ├── summarizer.py           # Text summarization module (mBART)
+├── sentiment_analyzer.py   # Sentiment analysis module (NEW!)
 ├── requirements.txt        # Python dependencies
 ├── templates/
 │   └── index.html         # Web interface
@@ -104,7 +106,13 @@ nlp proj/
 - **Context Window**: 1024 tokens
 - **VRAM Usage**: ~4-5GB
 
-**Total VRAM Usage**: ~6-7GB (fits comfortably in 8GB)
+### Sentiment Analysis: XLM-RoBERTa (NEW!)
+- **Size**: ~1.1GB
+- **Languages**: 100+ languages (multilingual)
+- **Purpose**: Analyze and preserve emotional tone
+- **VRAM Usage**: ~1-1.5GB
+
+**Total VRAM Usage**: ~7-8GB (fits comfortably in 8GB)
 
 ## ⚙️ Configuration
 
@@ -114,6 +122,10 @@ Edit `config.py` to customize:
 # Model selection
 WHISPER_MODEL = 'small'  # Options: 'tiny', 'base', 'small', 'medium'
 SUMMARIZATION_MODEL = 'facebook/mbart-large-50'
+
+# Sentiment preservation (NEW!)
+ENABLE_SENTIMENT_PRESERVATION = True
+SENTIMENT_MODEL = 'cardiffnlp/twitter-xlm-roberta-base-sentiment'
 
 # File upload limits
 MAX_CONTENT_LENGTH = 500 * 1024 * 1024  # 500MB
@@ -140,6 +152,27 @@ The system automatically detects the language but you can manually specify:
 - And 88+ more languages!
 
 **Hinglish Support**: The models handle code-mixed Hindi-English naturally through auto-detection.
+
+**Example:** "Meeting में हमने discuss किया कि next quarter के goals क्या होंगे" - This will be transcribed and summarized correctly!
+
+## 😊 Sentiment Preservation (NEW!)
+
+The system now analyzes the emotional tone of meetings and preserves it in summaries:
+
+- **Automatic Detection**: Identifies positive, neutral, or negative sentiment
+- **Multilingual Support**: Works with all supported languages including Hinglish
+- **Preservation Verification**: Confirms sentiment maintained in summary
+- **Visual Display**: Beautiful charts and badges showing sentiment analysis
+
+See [SENTIMENT_FEATURE.md](SENTIMENT_FEATURE.md) for detailed documentation.
+
+### Quick Example
+```
+Original: "Great meeting! Team exceeded all targets."
+Sentiment: Positive (92% confidence)
+Summary: "Successful meeting with team exceeding all targets."
+Preserved: ✓ Yes
+```
 
 ## 🔧 API Endpoints
 

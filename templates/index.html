@@ -226,6 +226,125 @@
             background: #28a745;
         }
 
+        .sentiment-container {
+            margin-top: 15px;
+        }
+
+        .sentiment-overall {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+        }
+
+        .sentiment-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin: 5px;
+            font-size: 0.9em;
+        }
+
+        .sentiment-positive {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .sentiment-neutral {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        .sentiment-negative {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .sentiment-comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .sentiment-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .sentiment-card h4 {
+            margin-bottom: 10px;
+            color: #333;
+            font-size: 0.9em;
+        }
+
+        .sentiment-chart {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        .sentiment-bar {
+            margin-bottom: 12px;
+        }
+
+        .sentiment-bar-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+        }
+
+        .sentiment-bar-bg {
+            background: #ddd;
+            height: 20px;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .sentiment-bar-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        .sentiment-bar-fill.positive {
+            background: linear-gradient(90deg, #28a745, #20c997);
+        }
+
+        .sentiment-bar-fill.neutral {
+            background: linear-gradient(90deg, #ffc107, #ffdb4d);
+        }
+
+        .sentiment-bar-fill.negative {
+            background: linear-gradient(90deg, #dc3545, #f56e7e);
+        }
+
+        .preserved-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            margin-left: 10px;
+        }
+
+        .preserved-yes {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .preserved-no {
+            background: #fff3cd;
+            color: #856404;
+        }
+
         .error-message {
             background: #f8d7da;
             color: #721c24;
@@ -337,6 +456,15 @@
                 <div class="result-section">
                     <h3>🎯 Summary</h3>
                     <div class="result-content summary-box" id="summaryText"></div>
+                </div>
+
+                <div class="result-section" id="sentimentSection" style="display:none;">
+                    <h3>😊 Sentiment Analysis</h3>
+                    <div class="sentiment-container">
+                        <div class="sentiment-overall" id="sentimentOverall"></div>
+                        <div class="sentiment-comparison" id="sentimentComparison"></div>
+                        <div class="sentiment-chart" id="sentimentChart"></div>
+                    </div>
                 </div>
 
                 <div class="result-section">
@@ -506,7 +634,107 @@
             document.getElementById('detectedLanguage').textContent = 
                 results.steps.transcription.language.toUpperCase();
 
+            // Display sentiment analysis if available
+            if (results.steps.sentiment_analysis) {
+                displaySentimentAnalysis(results.steps.sentiment_analysis.data);
+            }
+
             showSuccess('Processing completed successfully!');
+        }
+
+        function displaySentimentAnalysis(sentiment) {
+            const sentimentSection = document.getElementById('sentimentSection');
+            sentimentSection.style.display = 'block';
+
+            // Overall sentiment
+            const overall = sentiment.original_text;
+            const overallHtml = `
+                <div style="text-align: center;">
+                    <h4>Original Text Sentiment</h4>
+                    <span class="sentiment-badge sentiment-${overall.label}">
+                        ${getSentimentEmoji(overall.label)} ${overall.label.toUpperCase()}
+                    </span>
+                    <p style="margin-top: 10px; color: #666;">
+                        Confidence: ${(overall.confidence * 100).toFixed(1)}%
+                    </p>
+                </div>
+            `;
+            document.getElementById('sentimentOverall').innerHTML = overallHtml;
+
+            // Comparison if summary sentiment available
+            if (sentiment.summary) {
+                const comparisonHtml = `
+                    <div class="sentiment-card">
+                        <h4>Original Text</h4>
+                        <span class="sentiment-badge sentiment-${overall.label}">
+                            ${getSentimentEmoji(overall.label)} ${overall.label.toUpperCase()}
+                        </span>
+                        <p style="margin-top: 8px; font-size: 0.85em; color: #666;">
+                            ${(overall.confidence * 100).toFixed(1)}% confidence
+                        </p>
+                    </div>
+                    <div class="sentiment-card">
+                        <h4>Summary</h4>
+                        <span class="sentiment-badge sentiment-${sentiment.summary.label}">
+                            ${getSentimentEmoji(sentiment.summary.label)} ${sentiment.summary.label.toUpperCase()}
+                        </span>
+                        <p style="margin-top: 8px; font-size: 0.85em; color: #666;">
+                            ${(sentiment.summary.confidence * 100).toFixed(1)}% confidence
+                        </p>
+                        ${sentiment.preserved ? 
+                            '<span class="preserved-badge preserved-yes">✓ Sentiment Preserved</span>' :
+                            '<span class="preserved-badge preserved-no">⚠ Sentiment Changed</span>'
+                        }
+                    </div>
+                `;
+                document.getElementById('sentimentComparison').innerHTML = comparisonHtml;
+            }
+
+            // Distribution chart
+            const dist = sentiment.distribution;
+            const chartHtml = `
+                <h4 style="margin-bottom: 15px;">Sentiment Distribution</h4>
+                <div class="sentiment-bar">
+                    <div class="sentiment-bar-label">
+                        <span>😊 Positive</span>
+                        <span>${(dist.positive * 100).toFixed(1)}%</span>
+                    </div>
+                    <div class="sentiment-bar-bg">
+                        <div class="sentiment-bar-fill positive" style="width: ${dist.positive * 100}%"></div>
+                    </div>
+                </div>
+                <div class="sentiment-bar">
+                    <div class="sentiment-bar-label">
+                        <span>😐 Neutral</span>
+                        <span>${(dist.neutral * 100).toFixed(1)}%</span>
+                    </div>
+                    <div class="sentiment-bar-bg">
+                        <div class="sentiment-bar-fill neutral" style="width: ${dist.neutral * 100}%"></div>
+                    </div>
+                </div>
+                <div class="sentiment-bar">
+                    <div class="sentiment-bar-label">
+                        <span>😞 Negative</span>
+                        <span>${(dist.negative * 100).toFixed(1)}%</span>
+                    </div>
+                    <div class="sentiment-bar-bg">
+                        <div class="sentiment-bar-fill negative" style="width: ${dist.negative * 100}%"></div>
+                    </div>
+                </div>
+                <p style="margin-top: 15px; font-size: 0.85em; color: #666; text-align: center;">
+                    Based on ${sentiment.total_segments} text segments
+                </p>
+            `;
+            document.getElementById('sentimentChart').innerHTML = chartHtml;
+        }
+
+        function getSentimentEmoji(sentiment) {
+            const emojis = {
+                'positive': '😊',
+                'neutral': '😐',
+                'negative': '😞'
+            };
+            return emojis[sentiment] || '😐';
         }
 
         function downloadResults() {

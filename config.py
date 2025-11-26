@@ -30,6 +30,11 @@ class Config:
     MAX_SUMMARY_LENGTH = 500
     MIN_SUMMARY_LENGTH = 100
     
+    # Sentiment analysis settings
+    SENTIMENT_MODEL = 'cardiffnlp/twitter-xlm-roberta-base-sentiment'  # Multilingual sentiment
+    ENABLE_SENTIMENT_PRESERVATION = True
+    SENTIMENT_THRESHOLD = 0.3  # Minimum confidence for sentiment detection
+    
     @staticmethod
     def init_app():
         """Initialize application directories"""
